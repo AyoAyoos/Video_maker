@@ -2,7 +2,7 @@
 
 An agentic platform that turns a topic (e.g. "Why does the Fourier transform work?") into a finished 3Blue1Brown-style explainer video: plan, script, Manim animation, voiceover, and final MP4, with minimal human input.
 
-**Stack:** Python 3.11+, Manim Community Edition, Gemini API (`google-genai`), LangGraph, ffmpeg, Streamlit (UI)
+**Stack:** Python 3.11+, Manim Community Edition, NVIDIA NIM (OpenAI-compatible API) for planning/coding/review, Gemini TTS for voiceover, LangGraph, ffmpeg, Streamlit (UI)
 
 ---
 
@@ -49,7 +49,7 @@ final.mp4  (+ captions .srt)
 
 **Key Features:**
 - **Render-Fix Loop**: Automatic code fixing with LLM (max 4 attempts)
-- **Visual Review**: Gemini Vision checks rendered frames against storyboard
+- **Visual Review**: A vision model checks rendered frames against storyboard
 - **3b1b Style**: Dark theme, smooth transforms, color-coded concepts, MathTex equations
 - **Phased Development**: Start with single scene, build up to full pipeline
 - **Streamlit UI**: Web interface for topic input, progress tracking, preview
@@ -63,7 +63,7 @@ manim-video-agent/
 ├── README.md
 ├── pyproject.toml
 ├── requirements.txt
-├── .env.example                  # GEMINI_API_KEY=
+├── .env.example                  # NVIDIA_API_KEY=, GEMINI_API_KEY=
 ├── .gitignore
 │
 ├── app/
@@ -81,13 +81,14 @@ manim-video-agent/
 │   │       ├── coder.py          # scene -> Manim code
 │   │       ├── renderer.py       # run manim in subprocess, capture stderr
 │   │       ├── fixer.py          # code + traceback -> patched code
-│   │       ├── reviewer.py       # frames -> Gemini vision critique
+│   │       ├── reviewer.py       # frames -> vision model critique
 │   │       ├── voiceover.py      # narration -> audio
-│   │       └── assembler.py      # ffmpeg merge + concat
+│   │       ├── assembler.py      # ffmpeg merge + concat
+│   │       └── routing.py        # conditional-edge predicates for the retry loops
 │   │
 │   ├── llm/
 │   │   ├── __init__.py
-│   │   ├── client.py             # Gemini wrapper: text, JSON mode, vision, retries
+│   │   ├── client.py             # NVIDIA NIM wrapper: text, JSON mode, vision, retries
 │   │   └── schemas.py            # Pydantic models for structured outputs
 │   │
 │   ├── prompts/
@@ -104,7 +105,7 @@ manim-video-agent/
 │   │
 │   ├── tts/
 │   │   ├── __init__.py
-│   │   └── engine.py             # Gemini TTS (or Piper / gTTS fallback)
+│   │   └── engine.py             # Gemini TTS with gTTS / system TTS fallbacks
 │   │
 │   ├── utils/
 │   │   ├── sandbox.py            # subprocess runner with timeout + resource limits
@@ -161,7 +162,11 @@ manim-video-agent/
    # Install from: https://github.com/ManimCommunity/manim#installation
    ```
 
-3. **Gemini API Key** from [Google AI Studio](https://aistudio.google.com/apikey)
+3. **API Keys**
+   - **NVIDIA NIM** *(required)* - used for planning, coding and visual review.
+     Get a key from the [NVIDIA API Catalog](https://build.nvidia.com/).
+   - **Gemini** *(optional)* - used for the voiceover only.
+     Get a key from [Google AI Studio](https://aistudio.google.com/apikey).
 
 ### Installation
 
@@ -176,9 +181,9 @@ source .venv/bin/activate  # Windows: .venv\Scripts\activate
 # Install dependencies
 pip install -r requirements.txt
 
-# Configure API key
+# Configure API keys
 cp .env.example .env
-# Edit .env and add your GEMINI_API_KEY
+# Edit .env and add your NVIDIA_API_KEY (Gemini is optional, for TTS)
 ```
 
 ### Run CLI
@@ -210,10 +215,11 @@ Edit `.env` or set environment variables:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GEMINI_API_KEY` | *(required)* | Google Gemini API key |
-| `GEMINI_MODEL_TEXT` | `gemini-3.8-flash` | Model for planning, coding |
-| `GEMINI_MODEL_FAST` | `gemini-3.5-flash-lite` | Model for fixing, reviewing |
-| `GEMINI_MODEL_SPEECH` | `gemini-3.8-live-extended-thinking` | Model for voiceover |
+| `NVIDIA_API_KEY` | *(required)* | NVIDIA NIM key for planning, coding and review |
+| `NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com/v1` | NVIDIA NIM endpoint |
+| `NVIDIA_MODEL` | `nvidia/nemotron-3.5-super-vl-120b-a12b` | Model for planning, coding and review |
+| `GEMINI_API_KEY` | *(optional)* | Google Gemini key, used for voiceover only |
+| `GEMINI_MODEL_SPEECH` | `gemini-3.8-flash-tts` | Model for voiceover |
 | `MAX_FIX_ATTEMPTS` | `4` | Max render-fix retries per scene |
 | `MAX_REVIEW_ATTEMPTS` | `2` | Max visual review retries per scene |
 | `PREVIEW_QUALITY` | `ql` | Preview: `ql`=480p15, `qm`=720p30 |
@@ -238,7 +244,7 @@ pytest tests/test_render_fix_loop.py -v
 
 | Phase | Goal | Done When |
 |-------|------|-----------|
-| **1** | Single scene: topic → Gemini → Manim code → render → auto-fix | A 20s clip renders with no human edits |
+| **1** | Single scene: topic → LLM → Manim code → render → auto-fix | A 20s clip renders with no human edits |
 | **2** | Planner + storyboarder + multi-scene | 3-5 scene video renders and concatenates |
 | **3** | Voiceover + sync + captions | Narrated `final.mp4` produced end-to-end |
 | **4** | Visual reviewer + Streamlit UI | One-click topic → video with live progress |
@@ -282,5 +288,6 @@ MIT License - feel free to use and modify.
 
 - **3Blue1Brown** for the iconic visual style
 - **Manim Community** for the animation engine
-- **Google Gemini** for the LLM capabilities
+- **NVIDIA NIM** for the LLM and vision capabilities
+- **Google Gemini** for the text-to-speech engine
 - **LangGraph** for the workflow orchestration

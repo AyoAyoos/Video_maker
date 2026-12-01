@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Example script demonstrating the Manim Video Agent.
-Run this after setting up the environment and adding GEMINI_API_KEY to .env
+Run this after setting up the environment and adding NVIDIA_API_KEY to .env
 """
 
 import asyncio
