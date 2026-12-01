@@ -14,7 +14,14 @@ class SceneSpec(BaseModel):
 
 
 class SceneArtifact(BaseModel):
-    """Generated artifacts for a scene during the workflow."""
+    """Reference shape of a scene artifact.
+
+    This model documents the keys a scene artifact carries. At runtime
+    artifacts are kept as plain mutable dicts inside ``VideoState``
+    (they are created by the storyboarder and updated in place by the
+    coder, renderer, fixer, reviewer, voiceover and assembler nodes),
+    so the graph state is annotated with ``dict[int, dict]``.
+    """
     scene_id: int
     code: str = Field(default="", description="Generated Manim Python code")
     render_path: str | None = Field(default=None, description="Path to rendered video file")
@@ -37,5 +44,6 @@ class VideoState(TypedDict):
     run_dir: str
     outline: dict | None
     scenes: list[SceneSpec]
-    artifacts: dict[int, SceneArtifact]
+    # Artifacts are plain dicts at runtime - see the SceneArtifact docstring.
+    artifacts: dict[int, dict]
     final_video: str | None
