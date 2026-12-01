@@ -1,0 +1,1 @@
+"""Manim kit package - shared utilities for scene creation."""
