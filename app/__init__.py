@@ -1,0 +1,1 @@
+"""Manim Video Agent - Turn topics into 3Blue1Brown-style explainer videos."""
